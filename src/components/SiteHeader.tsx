@@ -1,6 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { nav, site } from '../content/site'
+import { useFinePointer } from '../hooks/useFinePointer'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { HeaderString } from './HeaderString'
+
+/**
+ * A label split into one span per letter, so the header string can lift each
+ * letter by the line beneath it. The real text stays in an sr-only span: some
+ * screen readers spell out a word made of separate elements letter by letter.
+ */
+function RideText({ text, ride }: { text: string; ride: boolean }) {
+  if (!ride) return text
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {Array.from(text, (c, i) => (
+          <span key={i} data-ride-letter className="inline-block whitespace-pre">
+            {c}
+          </span>
+        ))}
+      </span>
+    </>
+  )
+}
 
 /**
  * Scroll distance after which the header commits to a solid background.
@@ -13,6 +37,12 @@ const SOLID_AFTER_PX = 40
 export function SiteHeader() {
   const [solid, setSolid] = useState(false)
   const sentinelRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
+  const fine = useFinePointer()
+  const reducedMotion = usePrefersReducedMotion()
+  // The string replaces the CSS hairline, so the border goes transparent
+  // only when the string is actually there to draw it.
+  const string = fine && !reducedMotion
 
   useEffect(() => {
     const sentinel = sentinelRef.current
@@ -49,8 +79,9 @@ export function SiteHeader() {
         bar from type this heavy; the hairline is what stops the white bar from
         dissolving into the white page. */}
     <header
+      ref={headerRef}
       className={`fixed inset-x-0 top-0 z-30 flex items-center justify-between border-b px-6 py-5 transition-colors duration-300 max-[359px]:px-4 sm:px-gutter ${
-        solid ? 'border-edge bg-bg' : 'border-transparent bg-transparent'
+        solid ? `${string ? 'border-transparent' : 'border-edge'} bg-bg` : 'border-transparent bg-transparent'
       }`}
     >
       {/* py-2 takes the tap targets from 15px tall to 32px. Nav links set in
@@ -63,7 +94,7 @@ export function SiteHeader() {
         href="#hero"
         className="py-2 font-mono text-xs tracking-[0.18em] text-fg uppercase transition-colors hover:text-accent max-[359px]:tracking-[0.12em]"
       >
-        {site.name}
+        <RideText text={site.name} ride={string} />
       </a>
 
       <nav aria-label="Primary">
@@ -74,12 +105,14 @@ export function SiteHeader() {
                 href={item.href}
                 className="py-2 font-mono text-xs tracking-[0.14em] text-muted uppercase transition-colors hover:text-accent"
               >
-                {item.label}
+                <RideText text={item.label} ride={string} />
               </a>
             </li>
           ))}
         </ul>
       </nav>
+
+      {string && <HeaderString header={headerRef} solid={solid} />}
     </header>
     </>
   )

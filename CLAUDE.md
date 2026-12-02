@@ -75,6 +75,16 @@ All three are mouse only (`useFinePointer`, `(hover: hover) and (pointer: fine)`
 - **Both switch off the moment the Hero push starts (`isPushing` in `heroTimeline.ts`)**, and live drops are cleared: the button is about to be magnified ~40x.
 - **Ink cursor (`InkCursor.tsx`, `src/effects/inkTrail.ts`).** Overlapping circles along the mouse path that shrink (0.93 per 60fps frame) and sink, goo-filtered into one stroke, on a canvas with `mix-blend-mode: difference`. The ink colour is the complement of `--color-fg`, computed at runtime, so on white it reads as exactly `fg` and text under it inverts to light. **Contact's `bg-bg` is load-bearing:** `difference` blends only inside the section's stacking context (its `z-10`), and without its own background there is nothing white to invert. No frame is requested and the canvas is `visibility: hidden` whenever no ink is left. Measured: Hero scroll at 2x CPU drops the same frames as before the effects (57/1-3 live vs 59/1-4 with them).
 
+### The header string
+
+The header's bottom hairline is a plucked string (`HeaderString.tsx`, physics in `src/effects/hairlineString.ts`, tested in `hairlineString.test.ts`). Mouse only and absent under reduced motion; there the header keeps its CSS `border-edge`, which is transparent whenever the string is mounted, because the SVG draws the line instead.
+
+- **Cross the line and it catches,** holding as straight lines from each end to the cursor; past `STRING_MAX_PULL` (22px) it slips off and rings. Hovering a nav link taps it (2.6px) and an accent highlight glides along to that link. Every letter in the header rides the line at 0.4x its displacement.
+- **Tension 0.40 and damping 0.985 were picked by the owner from a slider preview.** That preview's ring-time label was wrong (it read 25 while the slider was at 15), so the owner's "25" is the value they saw, which is damping 0.985. Physics runs at a fixed 120 steps/s, so it rings the same on any refresh rate. Keep tension below 1 or the scheme diverges.
+- **The loop stops when nothing moves by a tenth of a pixel** (`STRING_REST`). Waiting for true zero kept it alive ~9s per pluck while the slowest mode crept home; now ~5s. When still, a pointermove costs one comparison unless the pointer is within 40px of the line.
+- **Letters are split into spans only when the string is mounted,** with the real label in an `sr-only` span and the letters `aria-hidden`, because some screen readers spell out a word made of separate elements.
+- **At the page top the header has no hairline,** so the line is drawn only while it moves, fading out as it settles (`SHOW_AT_PX`).
+
 ### Work: the typed project hooks
 
 Each project's hook line types itself out as it scrolls into view, led by a drawn pointer that moves in, clicks the insertion point, and hands over to a blinking caret (`src/components/TypeOnScroll.tsx`). Only the hook is typed, not the detail bodies: a hook is around 90 characters and lands in about 1.5s, where a 250-character detail body would read as waiting rather than typing.
