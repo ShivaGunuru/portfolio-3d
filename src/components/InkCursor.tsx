@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, type RefObject } from 'react'
 
 import { pushBlobs, spawnAlong, stepBlobs, type Blob } from '../effects/inkTrail'
-import { useFinePointer } from '../hooks/useFinePointer'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 /** Sharper than this buys nothing a goo-filtered blob can show. */
@@ -32,14 +31,15 @@ function complementOf(token: string): string | null {
  * filter into one wet stroke. The canvas is `visibility: hidden` and no frame
  * is requested whenever no ink is left, so an idle section costs nothing.
  *
- * Mouse only, and nothing at all under reduced motion: the canvas is not even
- * mounted. The section must have its own opaque background (`bg-bg`), because
+ * With a mouse it follows the cursor. With touch it follows the finger while
+ * it drags (scrolls) through the section: touchmove keeps firing during a
+ * native scroll, so the trail is drawn where the finger has been on the
+ * page. Nothing at all under reduced motion: the canvas is not even mounted. The section must have its own opaque background (`bg-bg`), because
  * `difference` blends only with what is inside the section's stacking context.
  */
 export function InkCursor({ section }: { section: RefObject<HTMLElement | null> }) {
-  const fine = useFinePointer()
   const reducedMotion = usePrefersReducedMotion()
-  const enabled = fine && !reducedMotion
+  const enabled = !reducedMotion
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const filterId = `ink-trail-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
@@ -93,10 +93,10 @@ export function InkCursor({ section }: { section: RefObject<HTMLElement | null> 
       }
     }
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return
+    let touching = false
+    const inkAt = (clientX: number, clientY: number) => {
       const rect = host.getBoundingClientRect()
-      const p = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+      const p = { x: clientX - rect.left, y: clientY - rect.top }
       blobs = pushBlobs(blobs, last ? spawnAlong(last.x, last.y, p.x, p.y) : spawnAlong(p.x, p.y, p.x, p.y))
       last = p
       if (!raf) {
@@ -104,21 +104,68 @@ export function InkCursor({ section }: { section: RefObject<HTMLElement | null> 
         raf = requestAnimationFrame(frame)
       }
     }
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') inkAt(e.clientX, e.clientY)
+    }
+    // On window, not the section: a touch's events stay with the element it
+    // started on, so a finger that began above Contact and scrolled into it
+    // would otherwise draw nothing.
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (!t) return
+      touching = true
+      const r = host.getBoundingClientRect()
+      if (t.clientY < r.top || t.clientY > r.bottom) {
+        last = null
+        return
+      }
+      inkAt(t.clientX, t.clientY)
+    }
+    const onTouchEnd = () => {
+      touching = false
+      last = null
+    }
     const onLeave = () => {
       last = null
+    }
+    // Scrolling moves the section under a still mouse; start a fresh stroke.
+    // Not while a finger is down: there the scroll IS the stroke.
+    const onScroll = () => {
+      if (!touching) last = null
     }
 
     host.addEventListener('pointermove', onMove, { passive: true })
     host.addEventListener('pointerleave', onLeave)
-    // Scrolling moves the section under a still pointer; start a fresh stroke.
-    window.addEventListener('scroll', onLeave, { passive: true })
+    // Window touch listeners exist only while Contact is near the screen.
+    // Each touchmove reads the section's rect, and during the Hero sequence
+    // (styles written every frame) that read would force a layout per event.
+    const addTouch = () => {
+      window.addEventListener('touchstart', onTouch, { passive: true })
+      window.addEventListener('touchmove', onTouch, { passive: true })
+      window.addEventListener('touchend', onTouchEnd)
+      window.addEventListener('touchcancel', onTouchEnd)
+    }
+    const removeTouch = () => {
+      window.removeEventListener('touchstart', onTouch)
+      window.removeEventListener('touchmove', onTouch)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchEnd)
+      onTouchEnd()
+    }
+    const near = new IntersectionObserver(([entry]) => (entry.isIntersecting ? addTouch() : removeTouch()), {
+      rootMargin: '50% 0px',
+    })
+    near.observe(host)
+    window.addEventListener('scroll', onScroll, { passive: true })
 
     return () => {
       ro.disconnect()
       cancelAnimationFrame(raf)
       host.removeEventListener('pointermove', onMove)
       host.removeEventListener('pointerleave', onLeave)
-      window.removeEventListener('scroll', onLeave)
+      near.disconnect()
+      removeTouch()
+      window.removeEventListener('scroll', onScroll)
     }
   }, [enabled, section])
 

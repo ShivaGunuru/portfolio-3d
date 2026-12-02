@@ -16,8 +16,10 @@ interface CtaLinkProps {
 
 /**
  * The ink pill call to action. With a mouse: a magnetic pull and ink drops
- * falling from its underside. With touch or reduced motion it is the plain
- * pill with nothing attached.
+ * falling from its underside while hovered. With touch: a burst of drops on
+ * press and one welcome drip the first time it is on screen (the magnet needs
+ * a hovering cursor, so it stays mouse only). Under reduced motion it is the
+ * plain pill with nothing attached.
  *
  * The fill is not on the `<a>`: it lives in an aria-hidden layer with the
  * drops, so the goo filter can merge the two while the label stays crisp
@@ -30,15 +32,15 @@ interface CtaLinkProps {
 export function CtaLink({ href, label, className = '', paused }: CtaLinkProps) {
   const fine = useFinePointer()
   const reducedMotion = usePrefersReducedMotion()
-  const enabled = fine && !reducedMotion
+  const enabled = !reducedMotion
 
   const anchorRef = useRef<HTMLSpanElement>(null)
   const linkRef = useRef<HTMLAnchorElement>(null)
   const layerRef = useRef<HTMLSpanElement>(null)
   const filterId = `ink-goo-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
-  useMagnetic(anchorRef, linkRef, { enabled, paused })
-  useInkDrip(linkRef, layerRef, { enabled, canDrip: () => !paused(), filterId })
+  useMagnetic(anchorRef, linkRef, { enabled: enabled && fine, paused })
+  useInkDrip(linkRef, layerRef, { enabled, canDrip: () => !paused(), filterId, welcome: !fine })
 
   if (!enabled) {
     return (

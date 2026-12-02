@@ -61,7 +61,10 @@ export function holdAt(s: StringState, k: number, d: number): void {
   s.prev.set(s.y)
 }
 
-/** A light tap at `k`: a narrow bump with no matching velocity, so it rings. */
+/**
+ * A tap at `k`: a narrow bump with no matching velocity, so it acts as an
+ * impulse and swings well past `amp` (about 6x, measured) before ringing out.
+ */
 export function tapAt(s: StringState, k: number, amp: number, width = 5): void {
   const n = s.y.length
   for (let j = 1; j < n - 1; j++) s.y[j] += amp * Math.exp(-(((j - k) / width) ** 2))

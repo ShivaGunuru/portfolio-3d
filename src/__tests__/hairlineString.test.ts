@@ -65,6 +65,23 @@ describe('header string', () => {
     expect(Math.abs(s.y[80])).toBeLessThan(0.01)
   })
 
+  it('a tap is an impulse: the swing is ~6x its size, and the touch pluck stays inside the pull limit', () => {
+    for (const [amp, lo, hi] of [
+      [2.6, 14, 18], // hover tap (TAP)
+      [3, 16, 21], // finger tap (TOUCH_PLUCK)
+    ]) {
+      const s = createString()
+      tapAt(s, 90, amp)
+      let max = 0
+      for (let i = 0; i < 240; i++) {
+        stepString(s)
+        max = Math.max(max, peak(s))
+      }
+      expect(max).toBeGreaterThan(lo)
+      expect(max).toBeLessThan(hi)
+    }
+  })
+
   it('maps x to an inner point', () => {
     expect(indexAt(0, 1000)).toBe(1)
     expect(indexAt(1000, 1000)).toBe(STRING_POINTS - 2)

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { nav, site } from '../content/site'
-import { useFinePointer } from '../hooks/useFinePointer'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { HeaderString } from './HeaderString'
 
@@ -38,11 +37,10 @@ export function SiteHeader() {
   const [solid, setSolid] = useState(false)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLElement>(null)
-  const fine = useFinePointer()
   const reducedMotion = usePrefersReducedMotion()
   // The string replaces the CSS hairline, so the border goes transparent
-  // only when the string is actually there to draw it.
-  const string = fine && !reducedMotion
+  // only when the string is actually there to draw it. Mouse and touch both.
+  const string = !reducedMotion
 
   useEffect(() => {
     const sentinel = sentinelRef.current

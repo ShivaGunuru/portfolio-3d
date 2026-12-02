@@ -18,8 +18,15 @@ import {
 
 /** Letters move this fraction of the string's displacement beneath them. */
 const RIDE = 0.4
-/** Height of a hover tap on a nav link, in px. */
+/**
+ * Strength of a hover tap on a nav link. A tap is an impulse, not a resting
+ * shape, so the string swings to about 6x this: 2.6 peaks near 16px.
+ */
 const TAP = 2.6
+/** Strength of a finger tap's pluck (same scale as TAP): 3 peaks near 19px. */
+const TOUCH_PLUCK = 3
+/** How long the highlight stays under a tapped link before it slides away, in ms. */
+const TOUCH_HOLD_MS = 1100
 /** Displacement at which the line is fully drawn while the header is clear. */
 const SHOW_AT_PX = 3
 /** Never run more physics steps than this in one frame (after a stall). */
@@ -31,9 +38,13 @@ const MAX_STEPS = 8
  * rings. Hovering a nav link taps it and slides an accent highlight along it
  * to that link. Letters marked `data-ride-letter` bob with the line.
  *
- * Mount only for a fine pointer without reduced motion: the header keeps its
- * CSS border otherwise. No frame is requested while the string is still, so a
- * resting header costs one cheap pointermove check.
+ * Touch has no hover, so there a tap anywhere on the header plucks the string
+ * under the finger (and highlights a tapped link for a moment), and a finger
+ * dragged across the line while scrolling catches it as the mouse does.
+ *
+ * Not mounted under reduced motion: the header keeps its CSS border. No frame
+ * is requested while the string is still, so a resting header costs one cheap
+ * comparison per move.
  */
 export function HeaderString({
   header,
@@ -147,10 +158,12 @@ export function HeaderString({
       if (!raf) raf = requestAnimationFrame(frame)
     }
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return
-      mx = e.clientX
-      my = e.clientY - height
+    let holdTimer = 0
+
+    // Shared by mouse moves and finger drags: catch the line when crossed.
+    const track = (x: number, y: number) => {
+      mx = x
+      my = y - height
       if (caught) return wake()
       // Only the band around the line can catch it. Anywhere else, forget
       // the last offset so a jump into the band does not count as a cross.
@@ -164,6 +177,18 @@ export function HeaderString({
         wake()
       }
       prevRel = rel
+    }
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') track(e.clientX, e.clientY)
+    }
+    // touchmove, not pointermove: pointer events stop (pointercancel) the
+    // moment the browser takes the gesture over as a scroll, touchmove does not.
+    const onTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (t) track(t.clientX, t.clientY)
+    }
+    const onTouchStart = () => {
+      prevRel = null
     }
     const letGo = () => {
       caught = false
@@ -191,6 +216,24 @@ export function HeaderString({
       tw = 0
       wake()
     }
+    const onTap = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      const box = host.getBoundingClientRect()
+      tapAt(s, indexAt(e.clientX - box.left, width), TOUCH_PLUCK)
+      const link = (e.target as Element | null)?.closest('nav a')
+      if (link) {
+        const r = link.getBoundingClientRect()
+        if (tw === 0) {
+          hx = r.left - box.left + r.width / 2
+          hw = 0
+        }
+        tx = r.left - box.left - 6
+        tw = r.width + 8
+        window.clearTimeout(holdTimer)
+        holdTimer = window.setTimeout(onLeave, TOUCH_HOLD_MS)
+      }
+      wake()
+    }
 
     measure()
     draw()
@@ -202,6 +245,11 @@ export function HeaderString({
     ro.observe(host)
     document.fonts?.ready.then(measure).catch(() => {})
     window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('touchend', letGo)
+    window.addEventListener('touchcancel', letGo)
+    host.addEventListener('pointerdown', onTap)
     window.addEventListener('blur', letGo)
     document.documentElement.addEventListener('pointerleave', letGo)
     for (const a of links) {
@@ -211,7 +259,13 @@ export function HeaderString({
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      window.clearTimeout(holdTimer)
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', letGo)
+      window.removeEventListener('touchcancel', letGo)
+      host.removeEventListener('pointerdown', onTap)
       window.removeEventListener('blur', letGo)
       document.documentElement.removeEventListener('pointerleave', letGo)
       for (const a of links) {
