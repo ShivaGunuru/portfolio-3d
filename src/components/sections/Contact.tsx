@@ -1,13 +1,22 @@
+import { useRef } from 'react'
+
 import { contact, contactLinks } from '../../content/site'
+import { InkCursor } from '../InkCursor'
 import { Reveal } from '../Reveal'
 import { SectionHeading } from '../SectionHeading'
 
 export function Contact() {
+  const sectionRef = useRef<HTMLElement>(null)
+
   return (
+    // bg-bg is load-bearing: the ink cursor blends with `difference`, which
+    // sees only what is inside this section's stacking context (z-10). With
+    // no background of its own there is nothing white for the ink to invert.
     <section
+      ref={sectionRef}
       id="contact"
       aria-labelledby="contact-heading"
-      className="page-shell relative z-10 flex min-h-[70svh] flex-col justify-center pt-30 pb-35"
+      className="page-shell relative z-10 flex min-h-[70svh] flex-col justify-center bg-bg pt-30 pb-35"
     >
       <SectionHeading
         id="contact-heading"
@@ -40,6 +49,8 @@ export function Contact() {
           {contact.signoff}
         </p>
       </Reveal>
+
+      <InkCursor section={sectionRef} />
     </section>
   )
 }

@@ -119,3 +119,12 @@ export function cameraTransform({ lensX, lensY, width, height, zoom, push }: Cam
   const ay = lensY + (height / 2 - lensY) * pull
   return { tx: ax - lensX * zoom, ty: ay - lensY * zoom, scale: zoom }
 }
+
+/**
+ * True once the camera has started pushing into the lens. The Hero CTA's hover
+ * effects switch off from here: the button is about to be magnified ~40x, and
+ * an offset or a drip on it would be magnified with it.
+ */
+export function isPushing(p: number): boolean {
+  return heroPhases(p).push > 0
+}

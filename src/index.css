@@ -87,6 +87,18 @@
   --hairline-stroke: 1;
 }
 
+/* Magnetic CTA (useMagnetic). The individual `translate` property, not
+   `transform`, so it adds to the Reveal lift and the Hero camera instead of
+   replacing them. Follows with no overshoot; springs back with a little. */
+.magnetic {
+  translate: var(--mag-x, 0px) var(--mag-y, 0px);
+  transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.magnetic[data-mag-rest] {
+  transition-duration: 0.7s;
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 @layer base {
   html {
     /* Lenis owns smooth scrolling and writes scrollTop every frame. Leaving

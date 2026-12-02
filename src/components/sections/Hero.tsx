@@ -1,7 +1,8 @@
-import { useRef, type CSSProperties } from 'react'
+import { useCallback, useRef, type CSSProperties } from 'react'
 
 import { hero, marquee, site } from '../../content/site'
-import { HERO_PIN_DISTANCE } from '../../hero/heroTimeline'
+import { HERO_PIN_DISTANCE, isPushing } from '../../hero/heroTimeline'
+import { CtaLink } from '../CtaLink'
 import { useHeroCamera } from '../../hooks/useHeroCamera'
 import { useIsCompact } from '../../hooks/useIsCompact'
 import { usePinnedStage } from '../../hooks/usePinnedStage'
@@ -30,6 +31,8 @@ export function Hero() {
   const reducedMotion = usePrefersReducedMotion()
   const compact = useIsCompact()
   const active = !reducedMotion && !compact
+  // Stable, so the CTA's effects are not torn down on every render.
+  const ctaPaused = useCallback(() => isPushing(progress.current), [progress])
 
   const cameraRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -119,12 +122,12 @@ export function Hero() {
             </p>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-5 font-mono text-xs tracking-[0.14em] uppercase poster:max-md:mt-0 poster:max-md:gap-x-4 poster:max-md:gap-y-1 poster:max-md:tracking-[0.06em]">
-              <a
+              <CtaLink
                 href={hero.cta.href}
-                className="rounded-full bg-fg px-8 py-4 text-bg transition-opacity hover:opacity-80 poster:max-md:px-5 poster:max-md:py-3"
-              >
-                {hero.cta.label}
-              </a>
+                label={hero.cta.label}
+                paused={ctaPaused}
+                className="px-8 py-4 poster:max-md:px-5 poster:max-md:py-3"
+              />
               <a
                 href={`mailto:${site.email}`}
                 className="py-1 text-muted normal-case transition-colors hover:text-accent poster:max-md:[@media(max-height:600px)]:hidden"
