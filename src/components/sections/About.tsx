@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef } from 'react'
-import { exploded } from '@lucasmarkes/hairline'
+import { Fragment } from 'react'
 
-import { about } from '../../content/site'
+import { about, projects } from '../../content/site'
+import { EmbeddingField } from '../EmbeddingField'
 import { Reveal } from '../Reveal'
 import { SectionHeading } from '../SectionHeading'
 
@@ -31,21 +31,8 @@ function withHandleLink(paragraph: string) {
   )
 }
 
-/**
- * The plain-JS entry, not `@lucasmarkes/hairline/react`: the React entry pulls
- * in all 33 figures (main bundle 158 KB to 280 KB), while this one keeps only
- * the figure used.
- */
-function ExplodedFigure() {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!ref.current) return
-    const figure = exploded(ref.current, { play: true, intensity: 0.6 })
-    return () => figure.destroy()
-  }, [])
-  // aspect-[5/4] reserves the figure's box before it draws: no layout shift.
-  return <div ref={ref} className="hairline-figure aspect-[5/4] w-full max-w-xl justify-self-center" />
-}
+/** One cluster per project. Module scope, so the field's effect never re-runs on render. */
+const PROJECT_TITLES = projects.map((p) => p.title)
 
 export function About() {
   return (
@@ -76,12 +63,11 @@ export function About() {
           ))}
         </Reveal>
 
-        {/* An app window in four layers (Hairline's Exploded): moving across
-            opens the gap, moving down picks a layer. `play` walks it on its own
-            until the pointer arrives, which is the only way a phone, with no
-            hover, sees it move. Colours come from the hairline-* properties in
-            index.css. It reserves its own 5:4 box, so nothing shifts on load. */}
-        <ExplodedFigure />
+        {/* An embedding constellation, one cluster per project (EmbeddingField):
+            scroll trains noise into clusters, then dollies into one; the pointer
+            or a dragged finger is the query. Decorative and aria-hidden: the copy
+            beside it is the content. It reserves its own 5:4 box. */}
+        <EmbeddingField titles={PROJECT_TITLES} />
       </div>
     </section>
   )

@@ -2,14 +2,16 @@ import { useRef } from 'react'
 
 import { contact, contactLinks } from '../../content/site'
 import { InkCursor } from '../InkCursor'
+import { InkFluid } from '../InkFluid'
 import { Reveal } from '../Reveal'
 import { SectionHeading } from '../SectionHeading'
 
 export function Contact() {
   const sectionRef = useRef<HTMLElement>(null)
+  const headlineRef = useRef<HTMLHeadingElement>(null)
 
   return (
-    // bg-bg is load-bearing: the ink cursor blends with `difference`, which
+    // bg-bg is load-bearing: both ink layers blend with `difference`, which
     // sees only what is inside this section's stacking context (z-10). With
     // no background of its own there is nothing white for the ink to invert.
     <section
@@ -25,7 +27,10 @@ export function Contact() {
       />
 
       <Reveal className="flex flex-col gap-9" stagger={0.1}>
-        <h3 className="max-w-190 font-display text-[clamp(2.25rem,5vw,4.25rem)] leading-none font-extrabold tracking-[-0.025em] text-balance">
+        <h3
+          ref={headlineRef}
+          className="max-w-190 font-display text-[clamp(2.25rem,5vw,4.25rem)] leading-none font-extrabold tracking-[-0.025em] text-balance"
+        >
           {contact.headline}
         </h3>
 
@@ -50,6 +55,10 @@ export function Contact() {
         </p>
       </Reveal>
 
+      {/* Fluid first, trail last: both are difference layers painted over the
+          copy so it inverts where ink sits behind it. Where the two overlap
+          their differences cancel, which is intended. */}
+      <InkFluid section={sectionRef} target={headlineRef} />
       <InkCursor section={sectionRef} />
     </section>
   )

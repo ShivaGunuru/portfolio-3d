@@ -64,7 +64,7 @@ Fonts are **self-hosted via `@fontsource`**, never loaded from the Google Fonts 
 
 **The two sections render fundamentally different things, not two variants of one system.** Hero plays real video of the subject, a plain 2D canvas with no shader effects. About runs a generative 3D spherical-harmonic point field in WebGL, no source footage at all. They used to share a `Stage`/`HeadStage` R3F wrapper behind a `variant` prop; Hero doesn't use R3F any more, so that prop is gone. If you find a `mode` or `variant` prop on `Stage`, or references to `data-hero-field`, `VideoField`, `videoFieldShaders.ts`, `bakeHeroVideo.ts`, `HeadPoints.tsx`, `usePortraitPoints.ts`, or `portraitSampler.ts`, they're stale: two earlier Hero designs (a static-portrait particle head, then a full video-particle field) were both replaced after user feedback, most recently "no particle animation, background removed, subject as it is, no effects." The background removal itself was then dropped too, in favour of letting the clip's own white background merge into the white page. Neither pipeline exists any more.
 
-**Work has no 3D or canvas at all. Contact has one 2D canvas, the ink cursor (below), mouse and touch.**
+**Work has no 3D or canvas at all. Contact has two canvases: the WebGL ink fluid and, on top of it, the 2D ink cursor (both below), mouse and touch.**
 
 ### Pointer effects: the Hero CTA and the Contact ink
 
@@ -76,6 +76,15 @@ All three are absent under reduced motion (plain pill, no ink canvas). Otherwise
 - **Ink drip (`useInkDrip`).** Up to 5 drops gather under the pill and fall ~18px, merged with it by an SVG goo filter (blur plus alpha threshold). The pill's fill lives in an aria-hidden layer with the drops, not on the `<a>`, so the label stays crisp above the filter. **The filter is set only while a drop exists**, so the resting button pays nothing.
 - **Both switch off the moment the Hero push starts (`isPushing` in `heroTimeline.ts`)**, and live drops are cleared: the button is about to be magnified ~40x.
 - **Ink cursor (`InkCursor.tsx`, `src/effects/inkTrail.ts`).** Overlapping circles along the mouse path that shrink (0.93 per 60fps frame) and sink, goo-filtered into one stroke, on a canvas with `mix-blend-mode: difference`. The ink colour is the complement of `--color-fg`, computed at runtime, so on white it reads as exactly `fg` and text under it inverts to light. **Contact's `bg-bg` is load-bearing:** `difference` blends only inside the section's stacking context (its `z-10`), and without its own background there is nothing white to invert. No frame is requested and the canvas is `visibility: hidden` whenever no ink is left. Measured: Hero scroll at 2x CPU drops the same frames as before the effects (57/1-3 live vs 59/1-4 with them).
+
+### Contact: the ink fluid
+
+Under the 2D ink cursor, Contact runs **a real stable-fluids ink simulation** (`src/components/InkFluid.tsx`, shaders in `src/effects/inkFluidShaders.ts`, pure scheduling and stage maths in `src/effects/inkFluid.ts`, tested in `inkFluid.test.ts`). When Contact first enters, one drop falls and blooms behind the headline; scroll velocity stirs a current; the cursor or a finger stirs with its velocity (a still cursor injects nothing) and lays a thin ink thread; after 4s without new ink it starts clearing, fully by 12s, and the loop then sleeps. Leaving and re-entering re-arms the arrival drop.
+
+- **Both ink layers are `mix-blend-mode: difference` painted over the copy, fluid first, trail last,** with ink = complement of `--color-fg` (`src/components/inkColour.ts`, shared with InkCursor), so text inverts to light over ink. Where the trail crosses fluid ink the two differences cancel and the trail carves clear water: intended. Contact's `bg-bg` stays load-bearing for both.
+- No hex in the shaders: ink and wisp colours arrive as uniforms read from the tokens.
+- Velocity/dye grids are halved under 768px, DPR is capped at 1.25, the loop runs only while Contact is near the viewport and the tab is visible, and it stops when the ink has cleared and no input arrives. Without WebGL or half-float targets it renders nothing and the 2D trail still works. Not mounted under reduced motion.
+- Measured cost: about 0.9-1.3ms of JS per frame at 2x CPU while active.
 
 ### The header string
 
@@ -211,14 +220,15 @@ Same lesson as the aspect ratio above: **anything that depends on the crop must 
 
 **Hero's grid column split favours the visual side** (`md:grid-cols-[1fr_1.2fr]` in `Hero.tsx`, not an even `grid-cols-2`), a direct response to "keep it a bit bigger... rather than floating." The text column doesn't need the space it gave up: its content already sits well under its own `max-w-160`, so narrowing the column slightly doesn't change how the copy wraps.
 
-### The About figure
+### The About figure: the embedding constellation
 
-About shows **Hairline's `exploded` figure** (`@lucasmarkes/hairline`, MIT, no dependencies): an app window in four line-drawn layers that open as the pointer moves across. It replaced the WebGL spherical-harmonic point field at the owner's request, which also removed three.js, R3F and drei from the site. If you find `HarmonicField`, `HeadStage`, `Stage.tsx` or `harmonic*` files, they are stale.
+About shows **an embedding constellation** (`src/components/EmbeddingField.tsx`, pure logic in `src/effects/embedding.ts`, tested in `embedding.test.ts`): a 3D cloud of points in four clusters, one per project in `site.ts`. The cursor (or a dragged finger) is a retrieval query: its five nearest points light up, threads draw to them, and the best match takes the accent and shows its project's title. Scroll moves it through three stages: noise, then the points flow into clusters, then the camera dollies into the cluster nearest the query. It replaced Hairline's `exploded` figure at the owner's request, which also removed `@lucasmarkes/hairline`. If you find `ExplodedFigure`, `.hairline-figure` or `--hairline-*`, they are stale (the header string's `hairlineString` files are unrelated and live).
 
-- **Import the plain-JS entry, never `@lucasmarkes/hairline/react`.** The React entry bundles all 33 figures: the main chunk went from 158 KB to 280 KB. The plain entry tree-shakes to the one figure (+16 KB). `ExplodedFigure` in `About.tsx` mounts it in an effect and calls `destroy()` on unmount.
-- **`play: true`** walks the figure on its own until the pointer arrives. Phones have no hover, so without it they would only ever see it still. The library handles reduced motion itself.
-- **Colours come from the `hairline-*` custom properties on `.hairline-figure` in `index.css`**, mapped to site tokens. `--hairline-plate` must stay the page colour, because plates are filled to hide strokes behind them.
-- The box is `aspect-[5/4]`, the figure's own ratio, so nothing shifts when it draws. About is no longer pinned.
+- **Points are WebGL (`gl.POINTS`); query, threads and label are a 2D overlay canvas.** WebGL loss falls back to 2D points on the light cloud, and the GL canvas is hidden so its opaque clear never shows as a black box.
+- **The label is a project title and nothing else.** The approved demo printed a similarity score ("0.71") and "k = 5"; both were invented numbers and are gone. Never add them back without a real computation behind them.
+- **2000 points on desktop, 1200 under 768px.** The demo's 3000 cost 6.5ms of JS per frame at 2x CPU and dropped ~40% more frames than the live site through About and Contact (warm passes ~10.6 vs 7.2). The per-point loop is CPU-side (projection, shading, lens, nearest-k): its drift uses sin/cos of each point's phases precomputed once per cloud (angle addition), so the frame does 3 trig calls instead of 9000. After both changes, warm passes measured 0-4 drops against the live site's 6-10, and the phone matched the live site (40 cold, then 0-3).
+- The loop runs only while the box is within 160px of the viewport and the tab is visible; it never sleeps in view, because the ghost query and slow yaw always move. Under reduced motion it draws one still frame (clusters formed) and attaches no input.
+- The box keeps `aspect-[5/4]` with `bg-bg`, so nothing shifts when it draws. About is not pinned; progress comes from one rect read per frame inside rAF.
 
 The `head-fg` and `head-glow` tokens are left over from the point field and currently unused (palette.test.ts still checks they exist).
 
@@ -255,7 +265,7 @@ Fonts: the band text is `opacity: 0` until `document.fonts.ready` adds `has-font
 
 - **`position: sticky`, never a GSAP pin** (`usePinnedStage`'s `phone: 'sticky'`). Touch scrolling runs on the compositor thread and a JS pin corrects the position afterwards, so it lags the finger and jumps with the address bar. The parent is the tall track. The section is `100lvh`, so nothing resizes as the bar moves, and the band grows by `--bar` (`100lvh - 100svh`) so its ink runs on under the bar with the text above it. Emulation has no moving address bar, so **this one part is only verified on a real phone.**
 - **A 48-frame sprite** (`hero-cutout-phone.webp`, made by `src/dev/make-phone-sprite.py`; **re-run it after every re-bake**). The reason is memory, not bytes: 96 decoded frames are ~100 MB, and the desktop sheet is 26 MP against the 16.7 MP iOS decodes at full size.
-- **About is not held at all** (`phone: 'track'`). The stacked section is ~1580px tall, too tall to hold, so its progress runs while the field passes by. It uses 16,000 points, and three.js is only imported when the box nears the viewport.
+- **About is not held at all** (`phone: 'track'`). The stacked section is ~1580px tall, too tall to hold, so its progress runs while the field passes by. It runs the light 1200-point cloud.
 - **The headline, band, CTA and portrait are sized for the room left.** The email is hidden below 600px of height, since Contact has it. Measured clear of the copy at 320x568, 360x640, 390x844 and 430x932.
 
 **Keep the moving layers demoted on phones too.** Promoting the camera, the box, the name and the band for the whole sequence, and resetting the camera's transform while hidden, looked right on paper (a 1x texture holds nearly all the still's detail at phone width) and measured far worse: 4 drops going down, 231 coming back up. It is the stuck raster scale from `PROMOTE_MAX_ZOOM` again, and resetting while hidden does not prevent it. Without it, at 2x CPU: 7 drops in about 980 frames across four passes.
