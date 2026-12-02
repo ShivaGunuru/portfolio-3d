@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
 import { contact, contactLinks } from '../../content/site'
 import { InkCursor } from '../InkCursor'
@@ -9,6 +9,23 @@ import { SectionHeading } from '../SectionHeading'
 export function Contact() {
   const sectionRef = useRef<HTMLElement>(null)
   const headlineRef = useRef<HTMLHeadingElement>(null)
+  const lineRef = useRef<HTMLDivElement>(null)
+
+  // Both ink layers are clipped to start at the section's top hairline
+  // (`--ink-top`, read by their clip-path), never in the padding above it.
+  // Measured, not a constant: the column is vertically centred inside a
+  // min-height, so the rule's offset changes with the viewport. A clip only
+  // hides drawing, so pointer coordinates and the fluid keep the full section.
+  useLayoutEffect(() => {
+    const section = sectionRef.current
+    const line = lineRef.current
+    if (!section || !line) return
+    const set = () => section.style.setProperty('--ink-top', `${line.offsetTop}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(section)
+    return () => ro.disconnect()
+  }, [])
 
   return (
     // bg-bg is load-bearing: both ink layers blend with `difference`, which
@@ -20,6 +37,8 @@ export function Contact() {
       aria-labelledby="contact-heading"
       className="page-shell relative z-10 flex min-h-[70svh] flex-col justify-center bg-bg pt-30 pb-35"
     >
+      {/* Zero-height marker at the heading's top border: where the ink starts. */}
+      <div ref={lineRef} aria-hidden="true" />
       <SectionHeading
         id="contact-heading"
         label={contact.eyebrow}

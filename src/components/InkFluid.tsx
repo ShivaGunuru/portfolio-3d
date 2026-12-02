@@ -808,11 +808,17 @@ export function InkFluid({
 
   if (!enabled) return null
 
+  // Clipped 1px inside the section's left, right and bottom edges, as well as
+  // to the top hairline (`--ink-top`, set by Contact). The canvas is opaque
+  // black where there is no ink, which `difference` turns into nothing only
+  // over the section's own white. Above 1440px the centred section starts on
+  // a fractional pixel, so its edge pixel is only partly white and the black
+  // showed through as a grey seam down the side.
   return (
     <div
       ref={layerRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden mix-blend-difference"
+      className="pointer-events-none absolute inset-0 overflow-hidden mix-blend-difference [clip-path:inset(var(--ink-top,0px)_1px_1px_1px)]"
       style={{ visibility: 'hidden' }}
     />
   )

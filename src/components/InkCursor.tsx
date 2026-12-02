@@ -160,7 +160,7 @@ export function InkCursor({ section }: { section: RefObject<HTMLElement | null> 
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full mix-blend-difference"
+        className="pointer-events-none absolute inset-0 h-full w-full mix-blend-difference [clip-path:inset(var(--ink-top,0px)_0_0_0)]"
         style={{ visibility: 'hidden', filter: `url(#${filterId})` }}
       />
       <svg aria-hidden="true" width="0" height="0" className="absolute">
