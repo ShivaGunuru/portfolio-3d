@@ -100,6 +100,23 @@ The header's bottom hairline is a plucked string (`HeaderString.tsx`, physics in
 - **Letters are split into spans only when the string is mounted,** with the real label in an `sr-only` span and the letters `aria-hidden`, because some screen readers spell out a word made of separate elements.
 - **At the page top the header has no hairline,** so the line is drawn only while it moves, fading out as it settles (`SHOW_AT_PX`).
 
+### Sound
+
+Site sound (`src/audio/sfx.ts` plays, `src/audio/sfxPlan.ts` decides, tested in `sfxPlan.test.ts`; files and their provenance in `public/sfx/` and `public/sfx/CREDITS.md`). The owner's reference was igloo.inc: sound that follows the motion, plus a subtle bed.
+
+- **Off by default on every visit, and never remembered.** The privacy and cookie pages promise nothing is written to browser storage, so the choice lives in memory only. Persisting it means rewriting those pages in the same commit.
+- **Nothing loads or plays before the header toggle is clicked.** The click is the user gesture that lets the AudioContext start; one-shots (about 100KB) load first, then the 480KB bed. Switching off fades the bed and suspends the context; a hidden tab suspends it too.
+- **Every sound was chosen and checked with earshot, and every gain comes from a measurement** (the comments in `SOUNDS` give each file's level and target). Do not swap a file without re-measuring it and re-deriving its gain.
+  - **The CTA press and drip are real CC0 water-drop recordings:** every water-drop sound earshot's built-in bank could make read as "a wooden block hit".
+  - **The drip sounds only while the mouse is over the pill.** It drips all the time it is on screen, and an endless drip would wear on anyone. It is gated on both a mouse-entered flag and `:hover`, so a phone's sticky hover stays silent and a page scrolled under a resting cursor stops it.
+- **The string plays C5 D5 E5 G5 A5, left to right (`pluckVoice`), and the bed is in C major,** so no pluck can clash with it. The bed loops 46 s, exactly 92 beats of its 120 BPM pulse, inside a file padded with 1 s of its own continuation each side (`loopStart` 1, `loopEnd` 47), so MP3 decoder delay cannot open a seam.
+- **UI sounds are delegated** (`installSfx`, mounted in `App`): a tick on mouse hover of any link or button, a click on press. An element that voices itself opts out with `data-sfx="own"` (the CTA, the toggle). One whose hover is voiced elsewhere uses `data-sfx-hover="off"` (nav links while the string is up: their hover sound is the pluck).
+- **The Contact swish follows stir speed** (`useInkSwish`, `swishFor`): silent below 1.2 px/ms, louder and higher up to 4 px/ms, at most one every 260ms.
+- **The toggle is a switch** (`role="switch"`, `aria-checked`, named "Sound"), so a screen reader hears "Sound, switch, off", never an ambiguous "Sound off, button". The visible "Sound on" / "Sound off" (from `site.ts`, recorded in the content inventory) contain that name for speech users. Both words share one grid cell and the inactive one is `invisible`, so the width never changes; below sm only the icon shows.
+- **Adding the toggle tightened the phone header:** gaps of 14px and 10px below sm (10px and 8px under 360px, where nav tracking also drops to 0.1em), and `whitespace-nowrap` on every header link, because RideText's inline-block letters wrap one letter at a time when squeezed. Measured with the string mounted, all one 73px line: 320 has 8px to spare, 360 5px, 375 21px. Re-measure all four widths after touching the header.
+- **One sound per touch tap in the header:** a tap on a link or button plays its own press sound, so the string moves but stays silent; a tap on the bare header plucks.
+- **Not voiced, deliberately:** the swish under reduced motion (no ink is drawn); a finger drag that begins above Contact (touch events stay with the element they started on; the swish keeps to the section's own listeners); the toggle's words do not ride the string. Browsers with only `webkitAudioContext` (before Safari 14.1) keep the toggle off, as decoding there takes callbacks and the engine would read on while silent.
+
 ### Work: the typed project hooks
 
 Each project's hook line types itself out as it scrolls into view, led by a drawn pointer that moves in, clicks the insertion point, and hands over to a blinking caret (`src/components/TypeOnScroll.tsx`). Only the hook is typed, not the detail bodies: a hook is around 90 characters and lands in about 1.5s, where a 250-character detail body would read as waiting rather than typing.

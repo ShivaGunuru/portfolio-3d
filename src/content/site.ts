@@ -58,6 +58,17 @@ export const nav: readonly NavLink[] = [
   { href: '#contact', label: 'Contact' },
 ]
 
+/**
+ * The header's sound switch. `label` is its accessible name; `on` and `off`
+ * are the visible state words, which contain the name. Approved by the owner
+ * in the sound brief; recorded in docs/content-inventory.md.
+ */
+export const sound = {
+  label: 'Sound',
+  on: 'Sound on',
+  off: 'Sound off',
+} as const
+
 export const hero = {
   eyebrow: '↳ Listening',
   headline: 'AI engineer building systems that put LLMs to real work',

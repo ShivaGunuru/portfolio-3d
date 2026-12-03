@@ -24,15 +24,25 @@ const PRESS_GAP_MS = 120
  * drop exists. `canDrip` is checked before every drop: a false answer clears
  * the ones already falling (the Hero push is about to magnify the button
  * ~40x) and dripping resumes on its own once it answers true again.
+ *
+ * `onDrop` is called the moment a drop pinches off the pill and starts to
+ * fall (the CTA voices it while hovered), so a sound lands with the picture.
  */
 export function useInkDrip(
   host: RefObject<HTMLElement | null>,
   layer: RefObject<HTMLElement | null>,
-  { enabled, canDrip, filterId }: { enabled: boolean; canDrip: () => boolean; filterId: string },
+  {
+    enabled,
+    canDrip,
+    filterId,
+    onDrop,
+  }: { enabled: boolean; canDrip: () => boolean; filterId: string; onDrop?: () => void },
 ) {
-  // Read through a ref so a fresh closure each render does not re-run the effect.
+  // Read through refs so a fresh closure each render does not re-run the effect.
   const canDripRef = useRef(canDrip)
   canDripRef.current = canDrip
+  const onDropRef = useRef(onDrop)
+  onDropRef.current = onDrop
 
   useEffect(() => {
     const h = host.current
@@ -92,6 +102,7 @@ export function useInkDrip(
           },
         })
         .to(d, { y: size * 0.45, scaleY: 1.15, duration: 0.45, ease: 'sine.inOut' })
+        .call(() => onDropRef.current?.())
         .to(d, { y: FALL + size, scale: 0.35, duration: 0.7, ease: 'power2.in' })
     }
 

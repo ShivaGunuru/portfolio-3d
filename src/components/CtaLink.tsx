@@ -1,5 +1,6 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, type PointerEvent } from 'react'
 
+import { play } from '../audio/sfx'
 import { useFinePointer } from '../hooks/useFinePointer'
 import { useInkDrip } from '../hooks/useInkDrip'
 import { useMagnetic } from '../hooks/useMagnetic'
@@ -40,11 +41,34 @@ export function CtaLink({ href, label, className = '', paused }: CtaLinkProps) {
   const filterId = `ink-goo-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   useMagnetic(anchorRef, linkRef, { enabled: enabled && fine, paused })
-  useInkDrip(linkRef, layerRef, { enabled, canDrip: () => !paused(), filterId })
+  // Sound: a recorded water drop on press, and while the mouse is over the
+  // pill, a quiet drip for each drop that falls (only then: it drips all the
+  // time it is on screen, and an endless drip would wear on anyone).
+  const hoverRef = useRef(false)
+  // The flag says the mouse came in (touch never sets it, so a phone's sticky
+  // :hover after a tap stays silent); :hover says it is still there, which a
+  // flag alone cannot know once the page scrolls under a resting cursor.
+  const onDrop = () => {
+    if (hoverRef.current && linkRef.current?.matches(':hover')) {
+      play('drop', { rate: 0.92 + Math.random() * 0.16 })
+    }
+  }
+  const voice = {
+    'data-sfx': 'own',
+    onClick: () => play('press'),
+    onPointerEnter: (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') hoverRef.current = true
+    },
+    onPointerLeave: () => {
+      hoverRef.current = false
+    },
+  }
+
+  useInkDrip(linkRef, layerRef, { enabled, canDrip: () => !paused(), filterId, onDrop })
 
   if (!enabled) {
     return (
-      <a href={href} className={`rounded-full bg-fg text-bg transition-opacity hover:opacity-80 ${className}`}>
+      <a href={href} {...voice} className={`rounded-full bg-fg text-bg transition-opacity hover:opacity-80 ${className}`}>
         {label}
       </a>
     )
@@ -52,7 +76,7 @@ export function CtaLink({ href, label, className = '', paused }: CtaLinkProps) {
 
   return (
     <span ref={anchorRef} className="inline-flex">
-      <a ref={linkRef} href={href} className={`magnetic relative isolate rounded-full text-bg ${className}`}>
+      <a ref={linkRef} href={href} {...voice} className={`magnetic relative isolate rounded-full text-bg ${className}`}>
         {/* Larger than the pill on every side, the bottom most, so the drops
             fall inside the filtered box instead of being clipped by it. */}
         <span

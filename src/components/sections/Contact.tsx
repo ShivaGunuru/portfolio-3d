@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 
 import { contact, contactLinks } from '../../content/site'
+import { useInkSwish } from '../../hooks/useInkSwish'
 import { InkCursor } from '../InkCursor'
 import { InkFluid } from '../InkFluid'
 import { Reveal } from '../Reveal'
@@ -10,6 +11,7 @@ export function Contact() {
   const sectionRef = useRef<HTMLElement>(null)
   const headlineRef = useRef<HTMLHeadingElement>(null)
   const lineRef = useRef<HTMLDivElement>(null)
+  useInkSwish(sectionRef)
 
   // Both ink layers are clipped to start at the section's top hairline
   // (`--ink-top`, read by their clip-path), never in the padding above it.

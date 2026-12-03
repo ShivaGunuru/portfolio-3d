@@ -105,6 +105,14 @@ Backend gave me the foundation. AI is what I'm building with now. Video and cont
 
 ---
 
+## Interface
+
+**Header sound switch** (approved by the owner with the site sound brief, December 2026):
+- Accessible name: Sound
+- Visible state words: Sound on / Sound off
+
+---
+
 ## SEO
 
 **Meta description (143 characters):**

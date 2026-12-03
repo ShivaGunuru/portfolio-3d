@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { nav, site } from '../content/site'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { HeaderString } from './HeaderString'
+import { SoundToggle } from './SoundToggle'
 
 /**
  * A label split into one span per letter, so the header string can lift each
@@ -90,25 +91,35 @@ export function SiteHeader() {
           already generous enough to cover the difference. */}
       <a
         href="#hero"
-        className="py-2 font-mono text-xs tracking-[0.18em] text-fg uppercase transition-colors hover:text-accent max-[359px]:tracking-[0.12em]"
+        className="py-2 font-mono text-xs tracking-[0.18em] whitespace-nowrap text-fg uppercase transition-colors hover:text-accent max-[359px]:tracking-[0.12em]"
       >
         <RideText text={site.name} ride={string} />
       </a>
 
-      <nav aria-label="Primary">
-        <ul className="flex gap-6 max-[359px]:gap-3.5 sm:gap-[26px]">
-          {nav.map((item) => (
-            <li key={item.href}>
-              <a
-                href={item.href}
-                className="py-2 font-mono text-xs tracking-[0.14em] text-muted uppercase transition-colors hover:text-accent"
-              >
-                <RideText text={item.label} ride={string} />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* Phone gaps are tighter than desktop's 26px so the sound toggle fits:
+          at 375px the bar needs name 112 + nav 190 + icon 14 + gaps + 48px
+          padding, and with the old 24px gaps that came to 388px. Measure
+          320, 360, 375 and 390 (string mounted) after touching any of this. */}
+      <div className="flex items-center gap-2.5 max-[359px]:gap-2 sm:gap-[26px]">
+        <nav aria-label="Primary">
+          <ul className="flex gap-3.5 max-[359px]:gap-2.5 sm:gap-[26px]">
+            {nav.map((item) => (
+              <li key={item.href}>
+                {/* With the string up, hovering a link plucks it and that
+                    note is the hover sound, so the site-wide tick stands down. */}
+                <a
+                  href={item.href}
+                  data-sfx-hover={string ? 'off' : undefined}
+                  className="py-2 font-mono text-xs tracking-[0.14em] whitespace-nowrap text-muted uppercase transition-colors hover:text-accent max-[359px]:tracking-[0.1em]"
+                >
+                  <RideText text={item.label} ride={string} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <SoundToggle />
+      </div>
 
       {string && <HeaderString header={headerRef} solid={solid} />}
     </header>

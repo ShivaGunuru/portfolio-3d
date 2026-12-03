@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type RefObject } from 'react'
 
+import { pluck } from '../audio/sfx'
 import {
   STRING_MAX_PULL,
   STRING_POINTS,
@@ -25,6 +26,12 @@ const RIDE = 0.4
 const TAP = 2.6
 /** Strength of a finger tap's pluck (same scale as TAP): 3 peaks near 19px. */
 const TOUCH_PLUCK = 3
+/**
+ * Turns a tap's impulse into the 0 to 1 strength its sound is played at: a
+ * hover tap (TAP) is 0.65, a finger tap 0.75, and a pull released at the snap
+ * point is 1, the loudest the string gets.
+ */
+const PLUCK_SCALE = 4
 /** How long the highlight stays under a tapped link before it slides away, in ms. */
 const TOUCH_HOLD_MS = 1100
 /** Displacement at which the line is fully drawn while the header is clear. */
@@ -123,8 +130,11 @@ export function HeaderString({
       last = now
       if (caught) {
         const k = indexAt(mx, width)
-        if (Math.abs(my) > STRING_MAX_PULL) caught = false
-        else holdAt(s, k, my)
+        if (Math.abs(my) > STRING_MAX_PULL) {
+          // Pulled past the snap point: it slips off and rings at full strength.
+          caught = false
+          pluck(mx / width, 1)
+        } else holdAt(s, k, my)
       }
       if (!caught) {
         acc += dt
@@ -191,6 +201,8 @@ export function HeaderString({
       prevRel = null
     }
     const letGo = () => {
+      // Released while held: it rings as hard as it was pulled.
+      if (caught) pluck(mx / width, Math.min(1, Math.abs(my) / STRING_MAX_PULL))
       caught = false
       prevRel = null
       wake()
@@ -208,7 +220,10 @@ export function HeaderString({
       }
       tx = r.left - box.left - 6
       tw = r.width + 8
-      if (!caught) tapAt(s, indexAt(centre, width), TAP)
+      if (!caught) {
+        tapAt(s, indexAt(centre, width), TAP)
+        pluck(centre / width, TAP / PLUCK_SCALE)
+      }
       wake()
     }
     const onLeave = () => {
@@ -220,6 +235,11 @@ export function HeaderString({
       if (e.pointerType === 'mouse') return
       const box = host.getBoundingClientRect()
       tapAt(s, indexAt(e.clientX - box.left, width), TOUCH_PLUCK)
+      // One sound per tap: a tap on a link or button gets its press sound
+      // (or, on the sound toggle, its on and off), so the string only moves.
+      if (!(e.target as Element | null)?.closest('a, button')) {
+        pluck((e.clientX - box.left) / width, TOUCH_PLUCK / PLUCK_SCALE)
+      }
       const link = (e.target as Element | null)?.closest('nav a')
       if (link) {
         const r = link.getBoundingClientRect()

@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+
+import { installSfx } from './audio/sfx'
 import { BottomMarquee } from './components/BottomMarquee'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
@@ -9,6 +12,9 @@ import { useSmoothScroll } from './hooks/useSmoothScroll'
 
 export default function App() {
   useSmoothScroll()
+  // Site-wide link and button sounds, by delegation. Silent until the
+  // visitor switches sound on in the header.
+  useEffect(installSfx, [])
 
   return (
     <>
