@@ -4,6 +4,7 @@ import {
   PLUCK_NOTES,
   SOUNDS,
   canRepeat,
+  chimeFor,
   pluckVoice,
   swishFor,
   type SoundName,
@@ -17,7 +18,7 @@ import {
  * written to the visitor's browser storage.
  *
  * Nothing loads until sound is switched on: the one-shots (about 100KB
- * together) first, then the 480KB bed. While sound is off the site makes no
+ * together) first, then the 1.5MB bed. While sound is off the site makes no
  * audio requests and every `play` call returns at its first line.
  */
 
@@ -150,6 +151,13 @@ export function pluck(x: number, strength: number) {
   const { note, gain } = pluckVoice(x, strength)
   const name = PLUCK_NOTES[Math.max(0, Math.min(PLUCK_NOTES.length - 1, Math.round(note)))]
   if (gain > 0) play(name, { gain: Math.min(1, gain) })
+}
+
+/** The About constellation's best match moved to `project` (an index into site.ts's projects). */
+export function chime(project: number) {
+  if (!enabled) return
+  const name = chimeFor(project)
+  if (name) play(name)
 }
 
 /** The Contact ink stirred at `speed` px per ms. */

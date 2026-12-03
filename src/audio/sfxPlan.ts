@@ -22,6 +22,10 @@ export type SoundName =
   | 'pluck2'
   | 'pluck3'
   | 'pluck4'
+  | 'chime0'
+  | 'chime1'
+  | 'chime2'
+  | 'chime3'
 
 interface SoundSpec {
   file: string
@@ -48,31 +52,57 @@ export const SOUNDS: Record<SoundName, SoundSpec> = {
   off: { file: f('off'), gain: 0.55, minGapMs: 0 },
   // Contact ink stirred fast. File -14.7; the loudest stir reaches -30.
   swish: { file: f('swish'), gain: 0.17, minGapMs: 260 },
-  // Header string, C major pentatonic C5 D5 E5 G5 A5, about -8 each. A full pluck reaches -22.
+  // Header string, C D E G A (C5 to A5), the bed's A minor, about -8 each. A full pluck reaches -22.
   pluck0: { file: f('pluck-0'), gain: 0.2, minGapMs: 45 },
   pluck1: { file: f('pluck-1'), gain: 0.2, minGapMs: 45 },
   pluck2: { file: f('pluck-2'), gain: 0.2, minGapMs: 45 },
   pluck3: { file: f('pluck-3'), gain: 0.2, minGapMs: 45 },
   pluck4: { file: f('pluck-4'), gain: 0.2, minGapMs: 45 },
+  // About constellation, the best match moving to another project: a real
+  // glockenspiel (CC0), G6 A6 B6 C7, an octave above the string. File about
+  // -6.8 momentary max each, target -26: just under a full pluck. The gap
+  // stops a pointer sweeping across cluster borders from ringing a run.
+  chime0: { file: f('chime-0'), gain: 0.11, minGapMs: 250 },
+  chime1: { file: f('chime-1'), gain: 0.11, minGapMs: 250 },
+  chime2: { file: f('chime-2'), gain: 0.11, minGapMs: 250 },
+  chime3: { file: f('chime-3'), gain: 0.11, minGapMs: 250 },
 }
 
 /** The string's notes, low to high, left to right. */
 export const PLUCK_NOTES = ['pluck0', 'pluck1', 'pluck2', 'pluck3', 'pluck4'] as const
 
+/** The constellation's notes, one per project, in `site.ts` order. */
+export const CHIME_NOTES = ['chime0', 'chime1', 'chime2', 'chime3'] as const
+
 /**
- * The background bed: "Chime_Song_Mellow_Chill_Short2" (CC0), cut to a 46 s
- * loop. 46 s is 92 beats of its 120 BPM pulse, so the rhythm runs through the
- * seam, and it is in C major, the key of the string's notes. The file carries
- * one second of the loop's own continuation either side; looping between
- * `loopStart` and `loopEnd` stays seamless whatever silence the MP3 decoder
- * leaves at the head.
+ * The note for a project's cluster in the About constellation, or null for
+ * anything that is not a project index (a fifth project would repeat the
+ * scale from the bottom rather than go silent).
+ */
+export function chimeFor(project: number): (typeof CHIME_NOTES)[number] | null {
+  if (!Number.isInteger(project) || project < 0) return null
+  return CHIME_NOTES[project % CHIME_NOTES.length]
+}
+
+/**
+ * The background bed, the owner's pick: "calm space music" by Clavier-Music
+ * (Pixabay Content License, credited in CREDITS.md), an ambient synth-pad
+ * piece in E minor. E minor holds every note the string plays (C D E G A), so
+ * no pluck can clash with it. The whole song is the loop
+ * (tools/make-bed-loop.py): it starts just before the first note and its own
+ * fade is folded back under the opening, so the end runs into the start with
+ * no gap and no click; a slow level rider halves its swings in loudness. The
+ * file carries one second of the loop's own continuation either side; looping
+ * between `loopStart` and `loopEnd` stays seamless whatever silence the MP3
+ * decoder leaves at the head.
  */
 export const BED = {
   file: f('bed'),
   loopStart: 1,
-  loopEnd: 47,
-  /** File -13.4 LUFS integrated, played at about -37: under everything. */
-  gain: 0.066,
+  /** 1 + the loop's exact length, 7208578 samples at 48 kHz. */
+  loopEnd: 151.17871,
+  /** Loop -16.9 LUFS integrated, played at about -37: under everything. */
+  gain: 0.099,
   fadeInS: 2.5,
   fadeOutS: 0.6,
 } as const

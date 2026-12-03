@@ -26,6 +26,7 @@ import {
   trainAmount,
   type Cloud,
 } from '../effects/embedding'
+import { chime } from '../audio/sfx'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 type Rgb = [number, number, number]
@@ -686,6 +687,10 @@ export function EmbeddingField({ titles }: { titles: readonly string[] }) {
           if (labAlpha <= 0) {
             labTitle = target
             labAlpha = 0
+            // The match moved to another project: its note, but only while a
+            // person is steering the query. The drifting ghost query changes
+            // match on its own all the time and would ring endlessly.
+            if (target && presS > 0.4) chime(cloud.clusterId[best])
           }
         } else labAlpha = Math.min(1, labAlpha + dt * 5)
 

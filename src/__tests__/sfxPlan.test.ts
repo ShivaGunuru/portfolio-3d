@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   BED,
+  CHIME_NOTES,
   PLUCK_NOTES,
   SOUNDS,
   SWISH_FROM,
   SWISH_FULL,
   canRepeat,
+  chimeFor,
   pluckVoice,
   swishFor,
 } from '../audio/sfxPlan'
@@ -38,9 +40,8 @@ describe('sound files', () => {
 })
 
 describe('bed loop', () => {
-  it('loops a whole number of beats at 120 BPM, so the pulse runs through the seam', () => {
-    const beats = (BED.loopEnd - BED.loopStart) / 0.5
-    expect(Number.isInteger(beats)).toBe(true)
+  it('loops a long stretch, so the repeat is not heard as one', () => {
+    expect(BED.loopEnd - BED.loopStart).toBeGreaterThanOrEqual(60)
   })
 
   it('keeps padding before the loop for MP3 decoder delay', () => {
@@ -70,6 +71,22 @@ describe('swishFor', () => {
     expect(fast.rate).toBeGreaterThan(slow.rate)
     expect(swishFor(SWISH_FULL * 10)).toEqual(fast)
     expect(fast.gain).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('chimeFor', () => {
+  it('gives each project its own note, in order', () => {
+    const notes = [0, 1, 2, 3].map(chimeFor)
+    expect(notes).toEqual([...CHIME_NOTES])
+    expect(new Set(notes).size).toBe(CHIME_NOTES.length)
+  })
+
+  it('is silent for anything that is not a project index', () => {
+    for (const p of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) expect(chimeFor(p), String(p)).toBeNull()
+  })
+
+  it('repeats the scale for a fifth project rather than going silent', () => {
+    expect(chimeFor(CHIME_NOTES.length)).toBe(CHIME_NOTES[0])
   })
 })
 
